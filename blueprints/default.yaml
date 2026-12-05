@@ -17,8 +17,9 @@ form:
             header.aura.pagetype:
               type: select
               label: PLUGIN_AURA.PAGE_TYPE
-              default: article
+              default: ''
               options:
+                '': PLUGIN_AURA.PAGE_TYPE_AUTO
                 article: PLUGIN_AURA.ARTICLE
                 website: PLUGIN_AURA.WEBSITE_TYPE
 
@@ -31,4 +32,7 @@ form:
               type: select
               label: PLUGIN_AURA.NAME
               size: medium
+              default: ''
               config-options@: plugins.aura-suite.authors_list
+              options:
+                '': PLUGIN_AURA.SELECT_AUTHOR

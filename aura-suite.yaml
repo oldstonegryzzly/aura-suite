@@ -1,3 +1,5 @@
 enabled: true
 auto_append_author: true
+allowed_templates:
+  - item
 authors: []

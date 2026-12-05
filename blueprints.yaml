@@ -34,6 +34,15 @@ form:
         1: PLUGIN_ADMIN.YES
         0: PLUGIN_ADMIN.NO
 
+    allowed_templates:
+      type: selectize
+      label: PLUGIN_AURA.ALLOWED_TEMPLATES
+      help: PLUGIN_AURA.ALLOWED_TEMPLATES_HELP
+      default:
+        - item
+      validate:
+        type: commalist
+
     authors:
       type: list
       label: PLUGIN_AURA.AUTHORS_LIST
@@ -93,4 +102,3 @@ form:
           multiple: false
           accept:
             - image/*
-

@@ -104,8 +104,11 @@ class AuraSuitePlugin extends Plugin
         $pageUrl = $page->url(true, true);
         $pageTitle = $this->cleanPlainText((string) $page->title());
         $siteTitle = $this->cleanPlainText((string) $this->config->get('site.title', ''));
-        $isArticle = ($aura['pagetype'] ?? ($page->template() === 'item' ? 'article' : 'website')) === 'article';
-        $imageUrl = $this->resolvePrimaryImageUrl($page);
+        $explicitType = trim((string) ($aura['pagetype'] ?? ''));
+        $pageType = $explicitType !== '' ? $explicitType : ($page->template() === 'item' ? 'article' : 'website');
+        $isArticle = $pageType === 'article';
+        $imageInfo = $this->resolvePrimaryImage($page);
+        $imageUrl = $imageInfo['url'] ?? null;
 
         // 3. Aggiorna i metadati HTML (<meta name="description">, OpenGraph, Twitter/X)
         $meta = $page->metadata();
@@ -146,6 +149,16 @@ class AuraSuitePlugin extends Plugin
         if ($imageUrl) {
             $socialMeta['og:image'] = ['property' => 'og:image', 'content' => $this->escapeMeta($imageUrl)];
             $socialMeta['twitter:image'] = ['name' => 'twitter:image', 'content' => $this->escapeMeta($imageUrl)];
+            if (!empty($imageInfo['width']) && !empty($imageInfo['height'])) {
+                $socialMeta['og:image:width'] = ['property' => 'og:image:width', 'content' => (string) $imageInfo['width']];
+                $socialMeta['og:image:height'] = ['property' => 'og:image:height', 'content' => (string) $imageInfo['height']];
+            }
+        }
+        if ($isArticle && $page->date()) {
+            $socialMeta['article:published_time'] = ['property' => 'article:published_time', 'content' => date('c', $page->date())];
+        }
+        if ($isArticle && $page->modified()) {
+            $socialMeta['article:modified_time'] = ['property' => 'article:modified_time', 'content' => date('c', $page->modified())];
         }
         if ($authorData && !empty($authorData['person-twitter-user'])) {
             $handle = '@' . ltrim((string) $authorData['person-twitter-user'], '@');
@@ -163,15 +176,26 @@ class AuraSuitePlugin extends Plugin
 
         // 4. Costruisce il JSON-LD Schema.org
         if (!empty($aura) || $isArticle) {
+            $schemaType = $isArticle ? 'Article' : ($page->home() ? 'WebSite' : 'WebPage');
+            $siteUrl = rtrim($this->grav['uri']->rootUrl(true), '/');
+
             $jsonLd = array_filter([
-                '@context'      => 'https://schema.org',
-                '@type'         => $isArticle ? 'Article' : 'WebSite',
-                'headline'      => $pageTitle,
-                'description'   => $description !== '' ? $description : null,
-                'url'           => $pageUrl,
-                'inLanguage'    => $lang,
-                'image'         => $imageUrl,
-                'datePublished' => ($isArticle && $page->date()) ? date('c', $page->date()) : null,
+                '@context'         => 'https://schema.org',
+                '@type'            => $schemaType,
+                'headline'         => $isArticle ? $pageTitle : null,
+                'name'             => !$isArticle ? $pageTitle : null,
+                'description'      => $description !== '' ? $description : null,
+                'url'              => $pageUrl,
+                'mainEntityOfPage' => $isArticle ? ['@type' => 'WebPage', '@id' => $pageUrl] : null,
+                'inLanguage'       => $lang,
+                'image'            => $imageUrl,
+                'datePublished'    => ($isArticle && $page->date()) ? date('c', $page->date()) : null,
+                'dateModified'     => ($isArticle && $page->modified()) ? date('c', $page->modified()) : null,
+                'publisher'        => ($isArticle && $siteTitle !== '') ? [
+                    '@type' => 'Organization',
+                    'name'  => $siteTitle,
+                    'url'   => $siteUrl,
+                ] : null,
             ], static fn($v) => $v !== null && $v !== '');
 
             if ($authorData) {
@@ -188,11 +212,12 @@ class AuraSuitePlugin extends Plugin
                     'name'        => $authorData['name'] ?? $authorKey,
                     'description' => !empty($authorData['description']) ? $this->cleanPlainText((string) $authorData['description']) : null,
                     'url'         => $authorData['person-website-url'] ?? null,
+                    'image'       => $this->resolveAuthorImageUrl($authorData),
                     'sameAs'      => !empty($sameAs) ? $sameAs : null,
                 ], static fn($v) => $v !== null && $v !== '');
             }
 
-            $twig->twig_vars['aura_json_ld'] = json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $twig->twig_vars['aura_json_ld'] = json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
         }
     }
 
@@ -207,6 +232,14 @@ class AuraSuitePlugin extends Plugin
         $page = $event['page'];
 
         if ($this->isAdmin() || $page->isModule()) {
+            return;
+        }
+
+        $allowedTemplates = $this->config->get('plugins.aura-suite.allowed_templates', []);
+        if (is_string($allowedTemplates)) {
+            $allowedTemplates = array_filter(array_map('trim', explode(',', $allowedTemplates)));
+        }
+        if (is_array($allowedTemplates) && !empty($allowedTemplates) && !in_array($page->template(), $allowedTemplates, true)) {
             return;
         }
 
@@ -282,23 +315,48 @@ class AuraSuitePlugin extends Plugin
         return $author;
     }
 
-    private function resolvePrimaryImageUrl($page): ?string
+    private function resolvePrimaryImage($page): array
     {
         $images = $page->media()->images();
         if (empty($images)) {
-            return null;
+            return [];
         }
 
         $first = reset($images);
         if (!$first) {
-            return null;
+            return [];
         }
 
         $relUrl = (string) $first->url();
         if ($relUrl === '') {
+            return [];
+        }
+
+        $width = method_exists($first, 'get') ? (int) ($first->get('width') ?? 0) : 0;
+        $height = method_exists($first, 'get') ? (int) ($first->get('height') ?? 0) : 0;
+
+        return [
+            'url'    => $this->toAbsoluteUrl($relUrl),
+            'width'  => $width > 0 ? $width : null,
+            'height' => $height > 0 ? $height : null,
+        ];
+    }
+
+    private function resolveAuthorImageUrl(array $author): ?string
+    {
+        if (empty($author['image'])) {
             return null;
         }
 
+        $img = $author['image'];
+        $imgPath = is_array($img) ? (string) array_key_first($img) : (string) $img;
+        $imgPath = trim($imgPath);
+
+        return $imgPath !== '' ? $this->toAbsoluteUrl($imgPath) : null;
+    }
+
+    private function toAbsoluteUrl(string $relUrl): string
+    {
         if (str_starts_with($relUrl, 'http://') || str_starts_with($relUrl, 'https://')) {
             return $relUrl;
         }
@@ -311,6 +369,7 @@ class AuraSuitePlugin extends Plugin
 
         return rtrim($this->grav['uri']->rootUrl(true), '/') . '/' . $encodedPath;
     }
+
     private function cleanPlainText(string $text, int $maxLength = 0): string
     {
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -328,4 +387,3 @@ class AuraSuitePlugin extends Plugin
         return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     }
 }
-
