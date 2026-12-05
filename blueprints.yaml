@@ -54,6 +54,22 @@ form:
           label: PLUGIN_AURA.DESCRIPTION
           rows: 4
 
+        .descriptions:
+          type: list
+          label: PLUGIN_AURA.DESCRIPTION_TRANSLATIONS
+          help: PLUGIN_AURA.DESCRIPTION_TRANSLATIONS_HELP
+          btnLabel: PLUGIN_AURA.ADD_TRANSLATION
+          collapsed: true
+          fields:
+            .lang:
+              type: text
+              label: PLUGIN_AURA.LANG_CODE
+              placeholder: 'en'
+            .text:
+              type: textarea
+              label: PLUGIN_AURA.DESCRIPTION
+              rows: 4
+
         .person-website-url:
           type: text
           label: PLUGIN_AURA.WEBSITE
@@ -77,3 +93,4 @@ form:
           multiple: false
           accept:
             - image/*
+
