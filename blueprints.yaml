@@ -2,14 +2,25 @@ name: Aura Suite
 slug: aura-suite
 type: plugin
 version: 1.0.0
-description: "Gestione unificata di metadati SEO, Schema.org e registro autori."
+description: "Unified management of author profiles, SEO metadata, Open Graph, and Schema.org JSON-LD for Grav 2.0."
 icon: user-check
 author:
-  name: OldStoneGrizzly
+  name: OldstoneGryzzly
+  url: https://soffuso.net
+homepage: https://github.com/oldstonegryzzly/aura-suite
+demo: https://soffuso.net
+keywords: seo, schema, json-ld, authors, opengraph, metadata, plugin
+bugs: https://github.com/oldstonegryzzly/aura-suite/issues
+docs: https://github.com/oldstonegryzzly/aura-suite/blob/main/README.md
+license: MIT
+
+compatibility:
+  grav: ['2.0']
 
 dependencies:
   - name: grav
     version: '>=2.0.0'
+
 form:
   validation: loose
   fields:
