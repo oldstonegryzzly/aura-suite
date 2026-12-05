@@ -1,0 +1,369 @@
+diff --git a/LICENSE.md b/LICENSE.md
+index 1111111..2222222 100644
+--- a/LICENSE.md
++++ b/LICENSE.md
+@@ -1,3 +1,3 @@
+-Copyright (c) 2011-2024 GitHub Inc.
++Copyright (c) 2024-2026 OldstoneGryzzly
+ 
+ Permission is hereby granted, free of charge, to any person obtaining
+diff --git a/README.md b/README.md
+index 1111111..2222222 100644
+--- a/README.md
++++ b/README.md
+@@ -11,3 +11,3 @@ Built natively for **PHP 8** and **Grav 2.0+**, the plugin centralizes author pr
+ * **Centralized Author Management**: Easily configure author profiles via the Admin panel or direct YAML editing (`user/config/plugins/aura-suite.yaml`).
+-* **Automatic Taxonomy Syncing**: Seamlessly maps the selected author to Grav's `author` taxonomy upon saving pages.
++* **Open Graph & Twitter Cards**: Automatically populates social sharing metadata (`og:*`, `twitter:*`, `article:*`) without overriding manual page tags.
+ * **Structured Data (SEO / JSON-LD)**: Automatically generates Schema.org markup (`Article` / `WebSite`) ready for search engines.
+@@ -25,3 +25,3 @@ Navigate to your Grav installation's plugin directory and clone the repository:
+ cd user/plugins
+-git clone [https://github.com/oldstonegryzzly/aura-suite.git](https://github.com/oldstonegryzzly/aura-suite.git) aura-suite
++git clone https://github.com/oldstonegryzzly/aura-suite.git aura-suite
+ ```
+@@ -43,4 +43,16 @@ Create or edit the configuration file at user/config/plugins/aura-suite.yaml:
+-```bash
++```yaml
+ enabled: true
+ auto_append_author: true
++allowed_templates:
++  - item
+ ```
++
++### Theme Integration (JSON-LD)
++
++Add the following snippet inside your theme's `<head>` block (e.g. `templates/partials/base.html.twig`):
++
++```twig
++{% if aura_json_ld %}
++    <script type="application/ld+json">{{ aura_json_ld|raw }}</script>
++{% endif %}
++```
+@@ -56,4 +68,4 @@ Note: Saving the configuration triggers the automatic generation of `authors_lis
+ ## TODO
+ 
+-- [ ] **Page Template Filtering**: Add configuration options to restrict automatic author bio injection only to specific page templates (e.g., `item`, `blog`), leaving other templates untouched.
++- [x] **Page Template Filtering**: Add configuration options to restrict automatic author bio injection only to specific page templates (e.g., `item`, `blog`), leaving other templates untouched.
+ - [ ] **Advanced SEO & Schema.org Configuration**: Enhance the SEO section in the plugin settings to allow toggling JSON-LD output, selecting custom Schema types (`Article`, `BlogPosting`, `NewsArticle`, `WebSite`), and managing Publisher details (organization name and logo URL).
+diff --git a/aura-suite.php b/aura-suite.php
+index 1111111..2222222 100644
+--- a/aura-suite.php
++++ b/aura-suite.php
+@@ -94,6 +94,9 @@ class AuraSuitePlugin extends Plugin
+         $pageTitle = $this->cleanPlainText((string) $page->title());
+         $siteTitle = $this->cleanPlainText((string) $this->config->get('site.title', ''));
+-        $isArticle = ($aura['pagetype'] ?? ($page->template() === 'item' ? 'article' : 'website')) === 'article';
+-        $imageUrl = $this->resolvePrimaryImageUrl($page);
++        $explicitType = trim((string) ($aura['pagetype'] ?? ''));
++        $pageType = $explicitType !== '' ? $explicitType : ($page->template() === 'item' ? 'article' : 'website');
++        $isArticle = $pageType === 'article';
++        $imageInfo = $this->resolvePrimaryImage($page);
++        $imageUrl = $imageInfo['url'] ?? null;
+ 
+         // 3. Aggiorna i metadati HTML (<meta name="description">, OpenGraph, Twitter/X)
+@@ -136,5 +139,15 @@ class AuraSuitePlugin extends Plugin
+         if ($imageUrl) {
+             $socialMeta['og:image'] = ['property' => 'og:image', 'content' => $this->escapeMeta($imageUrl)];
+             $socialMeta['twitter:image'] = ['name' => 'twitter:image', 'content' => $this->escapeMeta($imageUrl)];
++            if (!empty($imageInfo['width']) && !empty($imageInfo['height'])) {
++                $socialMeta['og:image:width'] = ['property' => 'og:image:width', 'content' => (string) $imageInfo['width']];
++                $socialMeta['og:image:height'] = ['property' => 'og:image:height', 'content' => (string) $imageInfo['height']];
++            }
+         }
++        if ($isArticle && $page->date()) {
++            $socialMeta['article:published_time'] = ['property' => 'article:published_time', 'content' => date('c', $page->date())];
++        }
++        if ($isArticle && $page->modified()) {
++            $socialMeta['article:modified_time'] = ['property' => 'article:modified_time', 'content' => date('c', $page->modified())];
++        }
+         if ($authorData && !empty($authorData['person-twitter-user'])) {
+@@ -154,33 +167,45 @@ class AuraSuitePlugin extends Plugin
+         // 4. Costruisce il JSON-LD Schema.org
+         if (!empty($aura) || $isArticle) {
++            $schemaType = $isArticle ? 'Article' : ($page->home() ? 'WebSite' : 'WebPage');
++            $siteUrl = rtrim($this->grav['uri']->rootUrl(true), '/');
++
+             $jsonLd = array_filter([
+                 '@context'      => 'https://schema.org',
+-                '@type'         => $isArticle ? 'Article' : 'WebSite',
+-                'headline'      => $pageTitle,
+-                'description'   => $description !== '' ? $description : null,
+-                'url'           => $pageUrl,
+-                'inLanguage'    => $lang,
+-                'image'         => $imageUrl,
+-                'datePublished' => ($isArticle && $page->date()) ? date('c', $page->date()) : null,
++                '@type'            => $schemaType,
++                'headline'         => $isArticle ? $pageTitle : null,
++                'name'             => !$isArticle ? $pageTitle : null,
++                'description'      => $description !== '' ? $description : null,
++                'url'              => $pageUrl,
++                'mainEntityOfPage' => $isArticle ? ['@type' => 'WebPage', '@id' => $pageUrl] : null,
++                'inLanguage'       => $lang,
++                'image'            => $imageUrl,
++                'datePublished'    => ($isArticle && $page->date()) ? date('c', $page->date()) : null,
++                'dateModified'     => ($isArticle && $page->modified()) ? date('c', $page->modified()) : null,
++                'publisher'        => ($isArticle && $siteTitle !== '') ? [
++                    '@type' => 'Organization',
++                    'name'  => $siteTitle,
++                    'url'   => $siteUrl,
++                ] : null,
+             ], static fn($v) => $v !== null && $v !== '');
+ 
+             if ($authorData) {
+                 $sameAs = [];
+                 if (!empty($authorData['person-mastodon-url'])) {
+                     $sameAs[] = (string) $authorData['person-mastodon-url'];
+                 }
+                 if (!empty($authorData['person-twitter-user'])) {
+                     $sameAs[] = 'https://x.com/' . ltrim((string) $authorData['person-twitter-user'], '@');
+                 }
+ 
+                 $jsonLd['author'] = array_filter([
+                     '@type'       => 'Person',
+                     'name'        => $authorData['name'] ?? $authorKey,
+                     'description' => !empty($authorData['description']) ? $this->cleanPlainText((string) $authorData['description']) : null,
+                     'url'         => $authorData['person-website-url'] ?? null,
++                    'image'       => $this->resolveAuthorImageUrl($authorData),
+                     'sameAs'      => !empty($sameAs) ? $sameAs : null,
+                 ], static fn($v) => $v !== null && $v !== '');
+             }
+ 
+-            $twig->twig_vars['aura_json_ld'] = json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
++            $twig->twig_vars['aura_json_ld'] = json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+         }
+@@ -199,5 +224,13 @@ class AuraSuitePlugin extends Plugin
+         if ($this->isAdmin() || $page->isModule()) {
+             return;
+         }
+ 
++        $allowedTemplates = $this->config->get('plugins.aura-suite.allowed_templates', []);
++        if (is_string($allowedTemplates)) {
++            $allowedTemplates = array_filter(array_map('trim', explode(',', $allowedTemplates)));
++        }
++        if (is_array($allowedTemplates) && !empty($allowedTemplates) && !in_array($page->template(), $allowedTemplates, true)) {
++            return;
++        }
++
+         if ($this->config->get('plugins.aura-suite.auto_append_author', true)) {
+@@ -266,30 +299,56 @@ class AuraSuitePlugin extends Plugin
+-    private function resolvePrimaryImageUrl($page): ?string
+-    {
+-        $images = $page->media()->images();
+-        if (empty($images)) {
+-            return null;
+-        }
+-
+-        $first = reset($images);
+-        if (!$first) {
+-            return null;
+-        }
+-
+-        $relUrl = (string) $first->url();
+-        if ($relUrl === '') {
+-            return null;
+-        }
+-
+-        if (str_starts_with($relUrl, 'http://') || str_starts_with($relUrl, 'https://')) {
+-            return $relUrl;
+-        }
+-
+-        $segments = explode('/', ltrim($relUrl, '/'));
+-        $encodedPath = implode('/', array_map(
+-            static fn(string $seg): string => rawurlencode(rawurldecode($seg)),
+-            $segments
+-        ));
+-
+-        return rtrim($this->grav['uri']->rootUrl(true), '/') . '/' . $encodedPath;
+-    }
++    private function resolvePrimaryImage($page): array
++    {
++        $images = $page->media()->images();
++        if (empty($images)) {
++            return [];
++        }
++
++        $first = reset($images);
++        if (!$first) {
++            return [];
++        }
++
++        $relUrl = (string) $first->url();
++        if ($relUrl === '') {
++            return [];
++        }
++
++        $width = method_exists($first, 'get') ? (int) ($first->get('width') ?? 0) : 0;
++        $height = method_exists($first, 'get') ? (int) ($first->get('height') ?? 0) : 0;
++
++        return [
++            'url'    => $this->toAbsoluteUrl($relUrl),
++            'width'  => $width > 0 ? $width : null,
++            'height' => $height > 0 ? $height : null,
++        ];
++    }
++
++    private function resolveAuthorImageUrl(array $author): ?string
++    {
++        if (empty($author['image'])) {
++            return null;
++        }
++
++        $img = $author['image'];
++        $imgPath = is_array($img) ? (string) array_key_first($img) : (string) $img;
++        $imgPath = trim($imgPath);
++
++        return $imgPath !== '' ? $this->toAbsoluteUrl($imgPath) : null;
++    }
++
++    private function toAbsoluteUrl(string $relUrl): string
++    {
++        if (str_starts_with($relUrl, 'http://') || str_starts_with($relUrl, 'https://')) {
++            return $relUrl;
++        }
++
++        $segments = explode('/', ltrim($relUrl, '/'));
++        $encodedPath = implode('/', array_map(
++            static fn(string $seg): string => rawurlencode(rawurldecode($seg)),
++            $segments
++        ));
++
++        return rtrim($this->grav['uri']->rootUrl(true), '/') . '/' . $encodedPath;
++    }
++
+     private function cleanPlainText(string $text, int $maxLength = 0): string
+diff --git a/aura-suite.yaml b/aura-suite.yaml
+index 1111111..2222222 100644
+--- a/aura-suite.yaml
++++ b/aura-suite.yaml
+@@ -1,3 +1,5 @@
+ enabled: true
+ auto_append_author: true
++allowed_templates:
++  - item
+ authors: []
+diff --git a/blueprints.yaml b/blueprints.yaml
+index 1111111..2222222 100644
+--- a/blueprints.yaml
++++ b/blueprints.yaml
+@@ -34,6 +34,15 @@ form:
+         1: PLUGIN_ADMIN.YES
+         0: PLUGIN_ADMIN.NO
+ 
++    allowed_templates:
++      type: selectize
++      label: PLUGIN_AURA.ALLOWED_TEMPLATES
++      help: PLUGIN_AURA.ALLOWED_TEMPLATES_HELP
++      default:
++        - item
++      validate:
++        type: commalist
++
+     authors:
+       type: list
+       label: PLUGIN_AURA.AUTHORS_LIST
+diff --git a/blueprints/default.yaml b/blueprints/default.yaml
+index 1111111..2222222 100644
+--- a/blueprints/default.yaml
++++ b/blueprints/default.yaml
+@@ -16,7 +16,8 @@ form:
+             header.aura.pagetype:
+               type: select
+               label: PLUGIN_AURA.PAGE_TYPE
+-              default: article
++              default: ''
+               options:
++                '': PLUGIN_AURA.PAGE_TYPE_AUTO
+                 article: PLUGIN_AURA.ARTICLE
+                 website: PLUGIN_AURA.WEBSITE_TYPE
+@@ -30,4 +31,7 @@ form:
+               type: select
+               label: PLUGIN_AURA.NAME
+               size: medium
++              default: ''
+               config-options@: plugins.aura-suite.authors_list
++              options:
++                '': PLUGIN_AURA.SELECT_AUTHOR
+diff --git a/blueprints/pages/default.yaml b/blueprints/pages/default.yaml
+deleted file mode 100644
+index 1111111..0000000
+--- a/blueprints/pages/default.yaml
++++ /dev/null
+@@ -1,39 +0,0 @@
+-title: Default
+-'@extends':
+-    type: default
+-    context: blueprints://pages
+-
+-form:
+-  fields:
+-    tabs:
+-      type: tabs
+-      active: 1
+-      fields:
+-        aura:
+-          type: tab
+-          title: Aura
+-
+-          fields:
+-            header.aura.pagetype:
+-              type: select
+-              label: PLUGIN_AURA.PAGE_TYPE
+-              default: article
+-              options:
+-                article: PLUGIN_AURA.ARTICLE
+-                website: PLUGIN_AURA.WEBSITE_TYPE
+-
+-            header.aura.description:
+-              type: textarea
+-              label: PLUGIN_AURA.META_DESCRIPTION
+-              rows: 3
+-
+-            header.aura.author:
+-              type: select
+-              label: PLUGIN_AURA.NAME
+-              size: medium
+-              # Grav 2.0 Flex Objects / Flex Pages Syntax
+-              data-options@: '\Grav\Plugin\AuraSuitePlugin::listAuthors'
+-              # Grav 1.7 Classic Blueprints Fallback
+-              options@: '\Grav\Plugin\AuraSuitePlugin::listAuthors'
+-              options:
+-                '': PLUGIN_AURA.SELECT_AUTHOR
+diff --git a/languages.yaml b/languages.yaml
+index 1111111..2222222 100644
+--- a/languages.yaml
++++ b/languages.yaml
+@@ -20,3 +20,6 @@ it:
+     META_DESCRIPTION: "Descrizione SEO / Meta Description"
+     ARTICLE: "Articolo / Post"
+     WEBSITE_TYPE: "Pagina Web / Landing"
++    PAGE_TYPE_AUTO: "-- Automatico (da template) --"
++    ALLOWED_TEMPLATES: "Template consentiti per la scheda autore"
++    ALLOWED_TEMPLATES_HELP: "Inserisci i nomi dei template (es. item, blog) in cui mostrare automaticamente la scheda autore. Lascia vuoto per includere tutti i template."
+@@ -43,3 +46,6 @@ en:
+     META_DESCRIPTION: "SEO Description / Meta Description"
+     ARTICLE: "Article / Post"
+     WEBSITE_TYPE: "Web Page / Landing"
++    PAGE_TYPE_AUTO: "-- Automatic (from template) --"
++    ALLOWED_TEMPLATES: "Allowed templates for author box"
++    ALLOWED_TEMPLATES_HELP: "Enter template names (e.g. item, blog) where the author box should be automatically appended. Leave empty to allow all templates."
+@@ -66,3 +72,6 @@ fr:
+     META_DESCRIPTION: "Description SEO / Méta description"
+     ARTICLE: "Article / Publication"
+     WEBSITE_TYPE: "Page Web / Page d'atterrissage"
++    PAGE_TYPE_AUTO: "-- Automatique (selon le modèle) --"
++    ALLOWED_TEMPLATES: "Modèles autorisés pour la fiche auteur"
++    ALLOWED_TEMPLATES_HELP: "Indiquez les noms de modèles (ex. item, blog) où afficher automatiquement la fiche auteur. Laissez vide pour tous les modèles."
+@@ -89,3 +98,6 @@ de:
+     META_DESCRIPTION: "SEO-Beschreibung / Meta-Beschreibung"
+     ARTICLE: "Artikel / Beitrag"
+     WEBSITE_TYPE: "Webseite / Landingpage"
++    PAGE_TYPE_AUTO: "-- Automatisch (nach Template) --"
++    ALLOWED_TEMPLATES: "Erlaubte Templates für die Autorenbox"
++    ALLOWED_TEMPLATES_HELP: "Template-Namen eingeben (z.B. item, blog), bei denen die Autorenbox automatisch angehängt wird. Leer lassen für alle Templates."
+@@ -112,3 +124,6 @@ es:
+     META_DESCRIPTION: "Descripción SEO / Meta Descripción"
+     ARTICLE: "Artículo / Publicación"
+     WEBSITE_TYPE: "Página Web / Página de Destino"
++    PAGE_TYPE_AUTO: "-- Automático (según plantilla) --"
++    ALLOWED_TEMPLATES: "Plantillas permitidas para la ficha de autor"
++    ALLOWED_TEMPLATES_HELP: "Introduce los nombres de plantilla (ej. item, blog) donde mostrar automáticamente la ficha de autor. Déjalo vacío para todas las plantillas."
