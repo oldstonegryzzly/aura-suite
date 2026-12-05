@@ -29,16 +29,12 @@ class AuraSuitePlugin extends Plugin
     }
 
     /**
-     * Intercetta il salvataggio della configurazione del plugin e genera 'authors_list'
-     */
-    /**
      * Intercetta il salvataggio della configurazione del plugin e genera automaticamente 'authors_list'
      */
     public function onAdminSave(Event $event): void
     {
         $object = $event['object'];
 
-        // Sostituito ->has('authors') con isset($object['authors']) per compatibilità con Grav Data
         if ($object instanceof \Grav\Common\Data\Data && isset($object['authors'])) {
             $authors = $object->get('authors', []);
             $flatList = [];
@@ -54,10 +50,7 @@ class AuraSuitePlugin extends Plugin
                 }
             }
 
-            // Ordina alfabeticamente la lista
             asort($flatList);
-
-            // Scrive 'authors_list' nell'oggetto di configurazione prima che venga salvato su disco
             $object->set('authors_list', $flatList);
         }
     }
@@ -65,47 +58,141 @@ class AuraSuitePlugin extends Plugin
     public function onTwigSiteVariables(): void
     {
         $twig = $this->grav['twig'];
+        $page = $this->grav['page'] ?? null;
+        $lang = $this->resolveLanguage($page);
         $authors = $this->config->get('plugins.aura-suite.authors', []);
 
         $authorsMapped = [];
         foreach ($authors as $auth) {
-            $authArr = (array) $auth;
+            $authArr = $this->localizeAuthor((array) $auth, $lang);
             if (isset($authArr['label'])) {
                 $authorsMapped[$authArr['label']] = $authArr;
             }
         }
         $twig->twig_vars['authors'] = $authorsMapped;
 
-        $page = $this->grav['page'];
-        if ($page) {
-            $header = (array) $page->header();
-            $aura = (array) ($header['aura'] ?? []);
-            $authorKey = $aura['author'] ?? null;
+        if (!$page) {
+            return;
+        }
 
-            if (is_array($authorKey)) {
-                $authorKey = reset($authorKey) ?: null;
+        $header = (array) $page->header();
+        $aura = (array) ($header['aura'] ?? []);
+        $headerMeta = (array) ($header['metadata'] ?? []);
+        $authorKey = $aura['author'] ?? null;
+
+        if (is_array($authorKey)) {
+            $authorKey = reset($authorKey) ?: null;
+        }
+
+        $authorData = ($authorKey !== null) ? ($authorsMapped[$authorKey] ?? null) : null;
+
+        // 1. Risolve la descrizione SEO in ordine di priorità:
+        //    aura.description -> metadata.description della pagina -> summary dell'articolo (max 160 caratteri)
+        $description = '';
+        if (!empty($aura['description'])) {
+            $description = $this->cleanPlainText((string) $aura['description']);
+        } elseif (!empty($headerMeta['description'])) {
+            $description = $this->cleanPlainText((string) $headerMeta['description']);
+        } elseif (!$page->home()) {
+            $summary = $this->cleanPlainText((string) $page->summary(160), 160);
+            if ($summary !== '') {
+                $description = $summary;
             }
+        }
 
-            $authorData = $authorsMapped[$authorKey] ?? null;
+        // 2. Risolve URL canonico e prima immagine della pagina (URL assoluto)
+        $pageUrl = $page->url(true, true);
+        $pageTitle = $this->cleanPlainText((string) $page->title());
+        $siteTitle = $this->cleanPlainText((string) $this->config->get('site.title', ''));
+        $isArticle = ($aura['pagetype'] ?? ($page->template() === 'item' ? 'article' : 'website')) === 'article';
+        $imageUrl = $this->resolvePrimaryImageUrl($page);
 
-            if (!empty($aura)) {
-                $jsonLd = [
-                    '@context'    => 'https://schema.org',
-                    '@type'       => ($aura['pagetype'] ?? 'article') === 'website' ? 'WebSite' : 'Article',
-                    'headline'    => $page->title(),
-                    'description' => $aura['description'] ?? $page->summary(),
-                ];
+        // 3. Aggiorna i metadati HTML (<meta name="description">, OpenGraph, Twitter/X)
+        $meta = $page->metadata();
 
-                if ($authorData) {
-                    $jsonLd['author'] = [
-                        '@type' => 'Person',
-                        'name'  => $authorData['name'] ?? $authorKey,
-                        'url'   => $authorData['person-website-url'] ?? null
-                    ];
+        if ($description !== '') {
+            $meta['description'] = [
+                'name'    => 'description',
+                'content' => $this->escapeMeta($description),
+            ];
+        }
+
+        $ogLocaleMap = [
+            'it' => 'it_IT',
+            'en' => 'en_US',
+            'fr' => 'fr_FR',
+            'de' => 'de_DE',
+            'es' => 'es_ES',
+        ];
+
+        $socialMeta = [
+            'og:title'       => ['property' => 'og:title', 'content' => $this->escapeMeta($pageTitle)],
+            'og:type'        => ['property' => 'og:type', 'content' => $isArticle ? 'article' : 'website'],
+            'og:url'         => ['property' => 'og:url', 'content' => $this->escapeMeta($pageUrl)],
+            'twitter:card'   => ['name' => 'twitter:card', 'content' => $imageUrl ? 'summary_large_image' : 'summary'],
+            'twitter:title'  => ['name' => 'twitter:title', 'content' => $this->escapeMeta($pageTitle)],
+        ];
+
+        if ($siteTitle !== '') {
+            $socialMeta['og:site_name'] = ['property' => 'og:site_name', 'content' => $this->escapeMeta($siteTitle)];
+        }
+        if ($lang && isset($ogLocaleMap[$lang])) {
+            $socialMeta['og:locale'] = ['property' => 'og:locale', 'content' => $ogLocaleMap[$lang]];
+        }
+        if ($description !== '') {
+            $socialMeta['og:description'] = ['property' => 'og:description', 'content' => $this->escapeMeta($description)];
+            $socialMeta['twitter:description'] = ['name' => 'twitter:description', 'content' => $this->escapeMeta($description)];
+        }
+        if ($imageUrl) {
+            $socialMeta['og:image'] = ['property' => 'og:image', 'content' => $this->escapeMeta($imageUrl)];
+            $socialMeta['twitter:image'] = ['name' => 'twitter:image', 'content' => $this->escapeMeta($imageUrl)];
+        }
+        if ($authorData && !empty($authorData['person-twitter-user'])) {
+            $handle = '@' . ltrim((string) $authorData['person-twitter-user'], '@');
+            $socialMeta['twitter:creator'] = ['name' => 'twitter:creator', 'content' => $this->escapeMeta($handle)];
+        }
+
+        // Aggiunge solo i tag social non già impostati manualmente sulla pagina
+        foreach ($socialMeta as $key => $entry) {
+            if (!isset($meta[$key])) {
+                $meta[$key] = $entry;
+            }
+        }
+
+        $page->metadata($meta);
+
+        // 4. Costruisce il JSON-LD Schema.org
+        if (!empty($aura) || $isArticle) {
+            $jsonLd = array_filter([
+                '@context'      => 'https://schema.org',
+                '@type'         => $isArticle ? 'Article' : 'WebSite',
+                'headline'      => $pageTitle,
+                'description'   => $description !== '' ? $description : null,
+                'url'           => $pageUrl,
+                'inLanguage'    => $lang,
+                'image'         => $imageUrl,
+                'datePublished' => ($isArticle && $page->date()) ? date('c', $page->date()) : null,
+            ], static fn($v) => $v !== null && $v !== '');
+
+            if ($authorData) {
+                $sameAs = [];
+                if (!empty($authorData['person-mastodon-url'])) {
+                    $sameAs[] = (string) $authorData['person-mastodon-url'];
+                }
+                if (!empty($authorData['person-twitter-user'])) {
+                    $sameAs[] = 'https://x.com/' . ltrim((string) $authorData['person-twitter-user'], '@');
                 }
 
-                $twig->twig_vars['aura_json_ld'] = json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $jsonLd['author'] = array_filter([
+                    '@type'       => 'Person',
+                    'name'        => $authorData['name'] ?? $authorKey,
+                    'description' => !empty($authorData['description']) ? $this->cleanPlainText((string) $authorData['description']) : null,
+                    'url'         => $authorData['person-website-url'] ?? null,
+                    'sameAs'      => !empty($sameAs) ? $sameAs : null,
+                ], static fn($v) => $v !== null && $v !== '');
             }
+
+            $twig->twig_vars['aura_json_ld'] = json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         }
     }
 
@@ -139,7 +226,7 @@ class AuraSuitePlugin extends Plugin
                 foreach ($authors as $a) {
                     $aArr = (array) $a;
                     if (($aArr['label'] ?? '') === $authorKey) {
-                        $authorData = $aArr;
+                        $authorData = $this->localizeAuthor($aArr, $this->resolveLanguage($page));
                         break;
                     }
                 }
@@ -157,4 +244,88 @@ class AuraSuitePlugin extends Plugin
             }
         }
     }
+
+    private function resolveLanguage($page = null): ?string
+    {
+        $lang = null;
+
+        if ($page && method_exists($page, 'language')) {
+            $lang = $page->language();
+        }
+
+        if (!$lang && isset($this->grav['language'])) {
+            $lang = $this->grav['language']->getActive();
+        }
+
+        if (!$lang) {
+            $lang = $this->config->get('system.languages.default_lang');
+        }
+
+        return $lang ? strtolower(trim((string) $lang)) : null;
+    }
+
+    private function localizeAuthor(array $author, ?string $lang): array
+    {
+        if ($lang && !empty($author['descriptions']) && is_iterable($author['descriptions'])) {
+            foreach ($author['descriptions'] as $translation) {
+                $t = (array) $translation;
+                $tLang = strtolower(trim((string) ($t['lang'] ?? '')));
+                $tText = trim((string) ($t['text'] ?? ''));
+
+                if ($tLang === $lang && $tText !== '') {
+                    $author['description'] = $tText;
+                    break;
+                }
+            }
+        }
+
+        return $author;
+    }
+
+    private function resolvePrimaryImageUrl($page): ?string
+    {
+        $images = $page->media()->images();
+        if (empty($images)) {
+            return null;
+        }
+
+        $first = reset($images);
+        if (!$first) {
+            return null;
+        }
+
+        $relUrl = (string) $first->url();
+        if ($relUrl === '') {
+            return null;
+        }
+
+        if (str_starts_with($relUrl, 'http://') || str_starts_with($relUrl, 'https://')) {
+            return $relUrl;
+        }
+
+        $segments = explode('/', ltrim($relUrl, '/'));
+        $encodedPath = implode('/', array_map(
+            static fn(string $seg): string => rawurlencode(rawurldecode($seg)),
+            $segments
+        ));
+
+        return rtrim($this->grav['uri']->rootUrl(true), '/') . '/' . $encodedPath;
+    }
+    private function cleanPlainText(string $text, int $maxLength = 0): string
+    {
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+
+        if ($maxLength > 0 && mb_strlen($text, 'UTF-8') > $maxLength) {
+            $text = rtrim(mb_substr($text, 0, $maxLength - 1, 'UTF-8')) . '…';
+        }
+
+        return $text;
+    }
+
+    private function escapeMeta(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    }
 }
+
