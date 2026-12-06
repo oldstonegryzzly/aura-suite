@@ -77,6 +77,8 @@ Note: Saving the configuration triggers the automatic generation of `authors_lis
 
 - [x] **Page Template Filtering**: Add configuration options to restrict automatic author bio injection only to specific page templates (e.g., `item`, `blog`), leaving other templates untouched.
 - [ ] **Advanced SEO & Schema.org Configuration**: Enhance the SEO section in the plugin settings to allow toggling JSON-LD output, selecting custom Schema types (`Article`, `BlogPosting`, `NewsArticle`, `WebSite`), and managing Publisher details (organization name and logo URL).
+- [ ] **Expanded Social Media Support**: Add support for additional social platforms and networks in author profiles (e.g., Facebook, Bluesky, LinkedIn, GitHub, YouTube, Threads), with the option to define custom social links.
+- [ ] **Social & Profile Icons**: Implement icon rendering for author social links, supporting lightweight inline SVG icons alongside optional Font Awesome (or custom icon set) integration.
 
 ## 👨‍💻 Credits & Acknowledgments
 Original Plugin & Concept: Based on grav-plugin-aura-authors created by Matt J M (@matt-j-m).
