@@ -1,4 +1,15 @@
-# 1.0.0
+# v1.0.1
+## 2026-12-08
+
+1. [](#bugfix)
+    * Fixed empty Author dropdown in Admin2 by replacing `onAdminSave`/`authors_list` with a static `AuraSuitePlugin::authorOptions()` data provider registered via `Blueprint::addAllowedDynamicCallable()`
+    * Added original MIT copyright notice (`Copyright (c) 2020 Matt Mulhall`) to `LICENSE`
+2. [](#improved)
+    * Added the `Aura` tab dynamically via `onBlueprintCreated` so it appears on all page templates (including `item`, `blog`, and `default`)
+    * Enforced `type: url` validation on author Website and Mastodon fields and restricted link output (HTML and JSON-LD) to `http://` / `https://` URLs
+    * Simplified migration steps in `README.md` (no longer requires saving plugin settings once to populate `authors_list`)
+
+# v1.0.0
 ## 2026-12-05
 
 1. [](#new)

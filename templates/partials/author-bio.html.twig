@@ -1,3 +1,10 @@
+{% set website_url = author['person-website-url']|default('')|trim %}
+{% set mastodon_url = author['person-mastodon-url']|default('')|trim %}
+{% set twitter_user = author['person-twitter-user']|default('')|trim|trim('@') %}
+{% set email = author['person-mail']|default('')|trim %}
+{% set valid_website = (website_url|lower starts with 'https://') or (website_url|lower starts with 'http://') %}
+{% set valid_mastodon = (mastodon_url|lower starts with 'https://') or (mastodon_url|lower starts with 'http://') %}
+
 <div class="aura-author-bio" style="margin-top: 2.5rem; padding: 1.5rem; border-top: 2px solid #eee; background-color: rgba(0,0,0,0.02); border-radius: 6px;">
     <div style="display: flex; gap: 1.25rem; align-items: flex-start;">
         {% if author.image is defined and author.image is not empty %}
@@ -13,19 +20,19 @@
                 <p style="margin: 0 0 0.75rem 0; font-size: 0.95rem; line-height: 1.5;">{{ author.description|nl2br }}</p>
             {% endif %}
 
-            {% if author['person-website-url'] or author['person-mastodon-url'] or author['person-twitter-user'] or author['person-mail'] %}
+            {% if valid_website or valid_mastodon or twitter_user or email %}
                 <div class="aura-author-links" style="display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.85rem;">
-                    {% if author['person-website-url'] %}
-                        <a href="{{ author['person-website-url'] }}" target="_blank" rel="noopener noreferrer">{{ 'PLUGIN_AURA.WEBSITE'|t }}</a>
+                    {% if valid_website %}
+                        <a href="{{ website_url|e('html_attr') }}" target="_blank" rel="noopener noreferrer">{{ 'PLUGIN_AURA.WEBSITE'|t }}</a>
                     {% endif %}
-                    {% if author['person-mastodon-url'] %}
-                        <a href="{{ author['person-mastodon-url'] }}" target="_blank" rel="me noopener noreferrer">Mastodon</a>
+                    {% if valid_mastodon %}
+                        <a href="{{ mastodon_url|e('html_attr') }}" target="_blank" rel="me noopener noreferrer">Mastodon</a>
                     {% endif %}
-                    {% if author['person-twitter-user'] %}
-                        <a href="https://x.com/{{ author['person-twitter-user']|trim('@') }}" target="_blank" rel="noopener noreferrer">Twitter/X</a>
+                    {% if twitter_user %}
+                        <a href="https://x.com/{{ twitter_user|url_encode }}" target="_blank" rel="noopener noreferrer">Twitter/X</a>
                     {% endif %}
-                    {% if author['person-mail'] %}
-                        <a href="mailto:{{ author['person-mail'] }}">{{ 'PLUGIN_AURA.EMAIL'|t }}</a>
+                    {% if email %}
+                        <a href="mailto:{{ email|e('html_attr') }}">{{ 'PLUGIN_AURA.EMAIL'|t }}</a>
                     {% endif %}
                 </div>
             {% endif %}

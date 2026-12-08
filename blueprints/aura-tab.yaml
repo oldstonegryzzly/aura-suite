@@ -1,13 +1,6 @@
-title: Default
-'@extends':
-    type: default
-    context: blueprints://pages
-
 form:
   fields:
     tabs:
-      type: tabs
-      active: 1
       fields:
         aura:
           type: tab
@@ -33,6 +26,6 @@ form:
               label: PLUGIN_AURA.NAME
               size: medium
               default: ''
-              config-options@: plugins.aura-suite.authors_list
+              data-options@: '\Grav\Plugin\AuraSuitePlugin::authorOptions'
               options:
                 '': PLUGIN_AURA.SELECT_AUTHOR

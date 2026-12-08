@@ -1,7 +1,7 @@
 name: Aura Suite
 slug: aura-suite
 type: plugin
-version: 1.0.0
+version: 1.0.1
 description: "Unified management of author profiles, SEO metadata, Open Graph, and Schema.org JSON-LD for Grav 2.0."
 icon: user-check
 author:
@@ -91,16 +91,22 @@ form:
               rows: 4
 
         .person-website-url:
-          type: text
+          type: url
           label: PLUGIN_AURA.WEBSITE
+          placeholder: 'https://example.com'
+          validate:
+            type: url
 
         .person-mail:
           type: email
           label: PLUGIN_AURA.EMAIL
 
         .person-mastodon-url:
-          type: text
+          type: url
           label: PLUGIN_AURA.MASTODON
+          placeholder: 'https://mastodon.social/@username'
+          validate:
+            type: url
 
         .person-twitter-user:
           type: text

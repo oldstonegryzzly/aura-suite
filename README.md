@@ -13,7 +13,7 @@ Built natively for **PHP 8** and **Grav 2.0+**, the plugin centralizes author pr
 * **Open Graph & Twitter Cards**: Automatically populates social sharing metadata (`og:*`, `twitter:*`, `article:*`) without overriding manual page tags.
 * **Structured Data (SEO / JSON-LD)**: Automatically generates Schema.org markup (`Article` / `WebSite` / `WebPage`) ready for search engines.
 * **Dynamic Bio Injection**: Automatically appends customizable author bio templates to page content (with optional template filtering).
-* **Grav 2.0 & Flex Objects Native**: Utilizes `config-options@` binding for maximum responsiveness in the Admin panel.
+* **Grav 2.0 & Admin2 Native**: Dynamically extends page blueprints via `onBlueprintCreated` and resolves author options through an approved static data provider.
 
 ---
 
@@ -64,24 +64,21 @@ Add the following snippet inside your theme's `<head>` block (e.g. `templates/pa
 
 **Aura Suite** is designed to be a drop-in replacement for the original `aura-authors` plugin.
 
-To migrate from **Aura Authors** to **Aura Suite**, you simply need to copy your existing configuration file:
+To migrate from **Aura Authors** to **Aura Suite**, simply copy your existing configuration file:
 
 ```bash
 cp user/config/plugins/aura-authors.yaml user/config/plugins/aura-suite.yaml
 ```
-* **Important Step:** Log in to the Grav Admin panel, open the Aura Suite plugin settings, and click Save at least once.
 
-Note: Saving the configuration triggers the automatic generation of `authors_list` (required for dropdown selection in page blueprints). After this single save, all existing profiles, descriptions, and custom fields will be fully functional across your site.
+All existing author profiles, descriptions, and page frontmatter (`aura.author`, `aura.pagetype`, `aura.description`) will work immediately without additional steps.
 
 ## TODO
 
 - [x] **Page Template Filtering**: Add configuration options to restrict automatic author bio injection only to specific page templates (e.g., `item`, `blog`), leaving other templates untouched.
 - [ ] **Advanced SEO & Schema.org Configuration**: Enhance the SEO section in the plugin settings to allow toggling JSON-LD output, selecting custom Schema types (`Article`, `BlogPosting`, `NewsArticle`, `WebSite`), and managing Publisher details (organization name and logo URL).
-- [ ] **Expanded Social Media Support**: Add support for additional social platforms and networks in author profiles (e.g., Facebook, Bluesky, LinkedIn, GitHub, YouTube, Threads), with the option to define custom social links.
-- [ ] **Social & Profile Icons**: Implement icon rendering for author social links, supporting lightweight inline SVG icons alongside optional Font Awesome (or custom icon set) integration.
 
 ## 👨‍💻 Credits & Acknowledgments
-Original Plugin & Concept: Based on grav-plugin-aura-authors created by Matt J M (@matt-j-m).
+Original Plugin & Concept: Based on grav-plugin-aura-authors created by Matt Mulhall (@matt-j-m).
 
 Aura Suite Evolution & Maintenance: OldstoneGryzzly (@oldstonegryzzly).
 

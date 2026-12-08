@@ -1,18 +1,29 @@
 <?php
 namespace Grav\Plugin;
 
+use Grav\Common\Data;
+use Grav\Common\Data\Blueprint;
+use Grav\Common\Grav;
 use Grav\Common\Plugin;
 use RocketTheme\Toolbox\Event\Event;
 
 class AuraSuitePlugin extends Plugin
 {
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            'onPluginsInitialized' => ['onPluginsInitialized', 0],
+            'onBlueprintCreated'   => ['onBlueprintCreated', 0],
+        ];
+    }
+
     public function onPluginsInitialized(): void
     {
+        if (method_exists(Blueprint::class, 'addAllowedDynamicCallable')) {
+            Blueprint::addAllowedDynamicCallable(self::class . '::authorOptions');
+        }
+
         if ($this->isAdmin()) {
-            $this->enable([
-                'onGetPageBlueprints' => ['onGetPageBlueprints', 0],
-                'onAdminSave'         => ['onAdminSave', 0],
-            ]);
             return;
         }
 
@@ -23,35 +34,57 @@ class AuraSuitePlugin extends Plugin
         ]);
     }
 
-    public function onGetPageBlueprints(Event $event): void
+    /**
+     * Static data provider for the page Author dropdown (works in both Classic Admin and Admin2).
+     *
+     * @return array<string, string>
+     */
+    public static function authorOptions(): array
     {
-        $event->types->scanBlueprints('plugins://' . $this->name . '/blueprints');
+        $authors = Grav::instance()['config']->get('plugins.aura-suite.authors', []);
+        $options = [];
+
+        if (is_iterable($authors)) {
+            foreach ($authors as $author) {
+                $authorArr = (array) $author;
+                if (!empty($authorArr['label'])) {
+                    $key = (string) $authorArr['label'];
+                    $val = (string) ($authorArr['name'] ?? $authorArr['label']);
+                    $options[$key] = $val;
+                }
+            }
+        }
+
+        asort($options);
+
+        return $options;
     }
 
     /**
-     * Intercetta il salvataggio della configurazione del plugin e genera automaticamente 'authors_list'
+     * Dynamically injects the Aura tab into all page blueprints (default, item, blog, etc.).
      */
-    public function onAdminSave(Event $event): void
+    public function onBlueprintCreated(Event $event): void
     {
-        $object = $event['object'];
+        static $inEvent = false;
 
-        if ($object instanceof \Grav\Common\Data\Data && isset($object['authors'])) {
-            $authors = $object->get('authors', []);
-            $flatList = [];
+        /** @var Blueprint $blueprint */
+        $blueprint = $event['blueprint'];
 
-            if (is_iterable($authors)) {
-                foreach ($authors as $author) {
-                    $authorArr = (array) $author;
-                    if (!empty($authorArr['label'])) {
-                        $key = (string) $authorArr['label'];
-                        $val = (string) ($authorArr['name'] ?? $authorArr['label']);
-                        $flatList[$key] = $val;
-                    }
-                }
-            }
+        if ($inEvent || !$blueprint->get('form/fields/tabs', null, '/')) {
+            return;
+        }
 
-            asort($flatList);
-            $object->set('authors_list', $flatList);
+        $isPageBlueprint = (bool) (
+            $blueprint->get('form/fields/tabs/fields/content/fields/header.title', null, '/')
+            || $blueprint->get('form/fields/tabs/fields/options/fields/publishing', null, '/')
+        );
+
+        if ($isPageBlueprint) {
+            $inEvent = true;
+            $blueprints = new Data\Blueprints(__DIR__ . '/blueprints/');
+            $extends = $blueprints->get('aura-tab');
+            $blueprint->extend($extends, true);
+            $inEvent = false;
         }
     }
 
@@ -200,18 +233,19 @@ class AuraSuitePlugin extends Plugin
 
             if ($authorData) {
                 $sameAs = [];
-                if (!empty($authorData['person-mastodon-url'])) {
-                    $sameAs[] = (string) $authorData['person-mastodon-url'];
+                $mastodonUrl = $this->sanitizeHttpUrl($authorData['person-mastodon-url'] ?? null);
+                if ($mastodonUrl !== null) {
+                    $sameAs[] = $mastodonUrl;
                 }
                 if (!empty($authorData['person-twitter-user'])) {
-                    $sameAs[] = 'https://x.com/' . ltrim((string) $authorData['person-twitter-user'], '@');
+                    $sameAs[] = 'https://x.com/' . rawurlencode(ltrim(trim((string) $authorData['person-twitter-user']), '@'));
                 }
 
                 $jsonLd['author'] = array_filter([
                     '@type'       => 'Person',
                     'name'        => $authorData['name'] ?? $authorKey,
                     'description' => !empty($authorData['description']) ? $this->cleanPlainText((string) $authorData['description']) : null,
-                    'url'         => $authorData['person-website-url'] ?? null,
+                    'url'         => $this->sanitizeHttpUrl($authorData['person-website-url'] ?? null),
                     'image'       => $this->resolveAuthorImageUrl($authorData),
                     'sameAs'      => !empty($sameAs) ? $sameAs : null,
                 ], static fn($v) => $v !== null && $v !== '');
@@ -368,6 +402,16 @@ class AuraSuitePlugin extends Plugin
         ));
 
         return rtrim($this->grav['uri']->rootUrl(true), '/') . '/' . $encodedPath;
+    }
+
+    private function sanitizeHttpUrl(?string $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '' || !preg_match('#^https?://#i', $url)) {
+            return null;
+        }
+
+        return filter_var($url, FILTER_VALIDATE_URL) ? $url : null;
     }
 
     private function cleanPlainText(string $text, int $maxLength = 0): string
