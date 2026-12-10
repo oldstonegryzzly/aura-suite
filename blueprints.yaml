@@ -100,18 +100,6 @@ form:
       title: PLUGIN_AURA.SOCIAL_ICONS_SECTION
       underline: true
 
-    social_icons.hide_labels:
-      type: toggle
-      label: PLUGIN_AURA.HIDE_SOCIAL_LABELS
-      help: PLUGIN_AURA.HIDE_SOCIAL_LABELS_HELP
-      highlight: 0
-      default: 0
-      options:
-        1: PLUGIN_ADMIN.YES
-        0: PLUGIN_ADMIN.NO
-      validate:
-        type: bool
-
     social_icons.website:
       type: file
       label: PLUGIN_AURA.ICON_WEBSITE

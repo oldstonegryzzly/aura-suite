@@ -364,7 +364,6 @@ class AuraSuitePlugin extends Plugin
                     $authorHtml = $this->grav['twig']->processTemplate('partials/author-bio.html.twig', [
                         'author'             => $authorData,
                         'social_icons'       => $this->resolveSocialIcons(),
-                        'hide_social_labels' => (bool) $this->config->get('plugins.aura-suite.social_icons.hide_labels', false),
                     ]);
 
                     $rawContent = $page->getRawContent();

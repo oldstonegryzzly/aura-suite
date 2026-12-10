@@ -6,7 +6,7 @@
     * Added per-page Schema type selection (`Article`, `BlogPosting`, `NewsArticle`, `WebPage`, `WebSite`) in the `Aura` tab
     * Automatically emit `WebSite` JSON-LD on the homepage when JSON-LD output is enabled
     * Added **Instagram**, **Facebook**, and **Threads** URL fields to author profiles (rendered in the author bio box and included in Schema.org `author.sameAs`)
-    * Added **Social Icons (SVG)** settings section to upload custom SVG icons for each social channel (with optional icon-only display mode)
+    * Added **Social Icons (SVG)** settings section to upload custom SVG icons for each social channel (automatically replacing text labels when an icon is uploaded)
 
 # v1.0.2
 ## 2026-12-10
