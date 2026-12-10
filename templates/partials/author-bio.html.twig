@@ -1,4 +1,5 @@
 {% set social_icons = social_icons|default({}) %}
+{% set icon_size = social_icon_size|default(28) %}
 
 {% set website_url = author['person-website-url']|default('')|trim %}
 {% set mastodon_url = author['person-mastodon-url']|default('')|trim %}
@@ -47,12 +48,12 @@
             {% endif %}
 
             {% if links is not empty %}
-                <div class="aura-author-links" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; font-size: 0.85rem;">
+                <div class="aura-author-links" style="display: flex; flex-wrap: wrap; gap: 0.85rem; align-items: center; font-size: 0.85rem;">
                     {% for item in links %}
                         {% set icon = social_icons[item.key]|default('') %}
                         <a href="{{ item.href|e('html_attr') }}"{% if item.external %} target="_blank" rel="{{ item.rel }}"{% endif %}{% if icon is not empty %} aria-label="{{ item.label|e('html_attr') }}" title="{{ item.label|e('html_attr') }}"{% endif %} style="display: inline-flex; align-items: center;">
                             {% if icon is not empty %}
-                                <img src="{{ url(icon) }}" alt="" aria-hidden="true" loading="lazy" style="width: 20px; height: 20px; display: inline-block; flex-shrink: 0;">
+                                <img src="{{ url(icon) }}" alt="" aria-hidden="true" loading="lazy" style="width: {{ icon_size }}px; height: {{ icon_size }}px; display: inline-block; flex-shrink: 0;">
                             {% else %}
                                 <span>{{ item.label }}</span>
                             {% endif %}

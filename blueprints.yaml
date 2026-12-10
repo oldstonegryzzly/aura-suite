@@ -100,6 +100,16 @@ form:
       title: PLUGIN_AURA.SOCIAL_ICONS_SECTION
       underline: true
 
+    social_icons.icon_size:
+      type: number
+      label: PLUGIN_AURA.ICON_SIZE
+      help: PLUGIN_AURA.ICON_SIZE_HELP
+      default: 28
+      validate:
+        type: int
+        min: 16
+        max: 64
+
     social_icons.website:
       type: file
       label: PLUGIN_AURA.ICON_WEBSITE

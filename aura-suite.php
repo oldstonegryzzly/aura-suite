@@ -364,6 +364,7 @@ class AuraSuitePlugin extends Plugin
                     $authorHtml = $this->grav['twig']->processTemplate('partials/author-bio.html.twig', [
                         'author'             => $authorData,
                         'social_icons'       => $this->resolveSocialIcons(),
+                        'social_icon_size'   => max(16, min(64, (int) $this->config->get('plugins.aura-suite.social_icons.icon_size', 28))),
                     ]);
 
                     $rawContent = $page->getRawContent();

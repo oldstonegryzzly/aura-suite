@@ -8,6 +8,7 @@ seo:
   publisher_name: ''
   publisher_logo: ''
 social_icons:
+  icon_size: 28
   website: ''
   email: ''
   mastodon: ''
