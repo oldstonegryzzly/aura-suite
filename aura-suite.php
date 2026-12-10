@@ -57,7 +57,16 @@ class AuraSuitePlugin extends Plugin
 
         asort($options);
 
-        return $options;
+        $grav = Grav::instance();
+        $placeholder = isset($grav['language'])
+            ? $grav['language']->translate('PLUGIN_AURA.SELECT_AUTHOR')
+            : '-- Select Author --';
+
+        if (!is_string($placeholder) || $placeholder === '' || $placeholder === 'PLUGIN_AURA.SELECT_AUTHOR') {
+            $placeholder = '-- Select Author --';
+        }
+
+        return ['' => $placeholder] + $options;
     }
 
     /**
@@ -69,9 +78,21 @@ class AuraSuitePlugin extends Plugin
 
         /** @var Blueprint $blueprint */
         $blueprint = $event['blueprint'];
+        $type = (string) ($event['type'] ?? '');
 
         if ($inEvent || !$blueprint->get('form/fields/tabs', null, '/')) {
             return;
+        }
+
+        if (str_starts_with($type, 'modular/')) {
+            return;
+        }
+
+        if (isset($this->grav['pages']) && method_exists($this->grav['pages'], 'modularTypes')) {
+            $modularTypes = array_keys((array) $this->grav['pages']->modularTypes());
+            if (in_array($type, $modularTypes, true)) {
+                return;
+            }
         }
 
         $isPageBlueprint = (bool) (
@@ -395,7 +416,13 @@ class AuraSuitePlugin extends Plugin
             return $relUrl;
         }
 
-        $segments = explode('/', ltrim($relUrl, '/'));
+        $rootPath = trim((string) $this->grav['uri']->rootUrl(false), '/');
+        $cleanRel = ltrim($relUrl, '/');
+        if ($rootPath !== '' && ($cleanRel === $rootPath || str_starts_with($cleanRel, $rootPath . '/'))) {
+            $cleanRel = ltrim(substr($cleanRel, strlen($rootPath)), '/');
+        }
+
+        $segments = explode('/', $cleanRel);
         $encodedPath = implode('/', array_map(
             static fn(string $seg): string => rawurlencode(rawurldecode($seg)),
             $segments

@@ -19,7 +19,17 @@ Built natively for **PHP 8** and **Grav 2.0+**, the plugin centralizes author pr
 
 ## 📦 Installation
 
-### Via Git (Recommended)
+### Via GPM (Recommended)
+
+Install directly via Grav Package Manager:
+
+```bash
+bin/gpm install aura-suite
+```
+
+Or search for **Aura Suite** in the Grav Admin panel under **Plugins → Add**.
+
+### Via Git
 
 Navigate to your Grav installation's plugin directory and clone the repository:
 

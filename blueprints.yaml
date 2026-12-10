@@ -1,7 +1,7 @@
 name: Aura Suite
 slug: aura-suite
 type: plugin
-version: 1.0.1
+version: 1.0.2
 description: "Unified management of author profiles, SEO metadata, Open Graph, and Schema.org JSON-LD for Grav 2.0."
 icon: user-check
 author:

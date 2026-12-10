@@ -1,3 +1,13 @@
+# v1.0.2
+## 2026-12-10
+
+1. [](#bugfix)
+    * Prepended the empty placeholder option inside `AuraSuitePlugin::authorOptions()` so selected authors can be cleared in Admin2
+    * Fixed duplicate base path when resolving primary media URLs on Grav installations hosted in a subdirectory
+2. [](#improved)
+    * Skipped modular page types (`modular/*`) in `onBlueprintCreated()` so the `Aura` tab only appears on standalone pages
+    * Updated `README.md` with official GPM installation instructions
+
 # v1.0.1
 ## 2026-12-08
 
