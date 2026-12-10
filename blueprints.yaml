@@ -95,6 +95,86 @@ form:
       validate:
         type: url
 
+    social_icons_section:
+      type: section
+      title: PLUGIN_AURA.SOCIAL_ICONS_SECTION
+      underline: true
+
+    social_icons.hide_labels:
+      type: toggle
+      label: PLUGIN_AURA.HIDE_SOCIAL_LABELS
+      help: PLUGIN_AURA.HIDE_SOCIAL_LABELS_HELP
+      highlight: 0
+      default: 0
+      options:
+        1: PLUGIN_ADMIN.YES
+        0: PLUGIN_ADMIN.NO
+      validate:
+        type: bool
+
+    social_icons.website:
+      type: file
+      label: PLUGIN_AURA.ICON_WEBSITE
+      destination: 'user/images'
+      multiple: false
+      accept:
+        - .svg
+        - image/svg+xml
+
+    social_icons.email:
+      type: file
+      label: PLUGIN_AURA.ICON_EMAIL
+      destination: 'user/images'
+      multiple: false
+      accept:
+        - .svg
+        - image/svg+xml
+
+    social_icons.mastodon:
+      type: file
+      label: PLUGIN_AURA.ICON_MASTODON
+      destination: 'user/images'
+      multiple: false
+      accept:
+        - .svg
+        - image/svg+xml
+
+    social_icons.twitter:
+      type: file
+      label: PLUGIN_AURA.ICON_TWITTER
+      destination: 'user/images'
+      multiple: false
+      accept:
+        - .svg
+        - image/svg+xml
+
+    social_icons.instagram:
+      type: file
+      label: PLUGIN_AURA.ICON_INSTAGRAM
+      destination: 'user/images'
+      multiple: false
+      accept:
+        - .svg
+        - image/svg+xml
+
+    social_icons.facebook:
+      type: file
+      label: PLUGIN_AURA.ICON_FACEBOOK
+      destination: 'user/images'
+      multiple: false
+      accept:
+        - .svg
+        - image/svg+xml
+
+    social_icons.threads:
+      type: file
+      label: PLUGIN_AURA.ICON_THREADS
+      destination: 'user/images'
+      multiple: false
+      accept:
+        - .svg
+        - image/svg+xml
+
     authors_section:
       type: section
       title: PLUGIN_AURA.AUTHORS_SECTION
@@ -157,6 +237,27 @@ form:
         .person-twitter-user:
           type: text
           label: PLUGIN_AURA.TWITTER
+
+        .person-instagram-url:
+          type: url
+          label: PLUGIN_AURA.INSTAGRAM
+          placeholder: 'https://www.instagram.com/username'
+          validate:
+            type: url
+
+        .person-facebook-url:
+          type: url
+          label: PLUGIN_AURA.FACEBOOK
+          placeholder: 'https://www.facebook.com/username'
+          validate:
+            type: url
+
+        .person-threads-url:
+          type: url
+          label: PLUGIN_AURA.THREADS
+          placeholder: 'https://www.threads.net/@username'
+          validate:
+            type: url
 
         .image:
           type: file

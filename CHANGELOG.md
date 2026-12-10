@@ -5,6 +5,8 @@
     * Added **SEO & Schema.org** settings section: toggle JSON-LD output (`seo.enable_json_ld`), choose default article Schema type (`Article`, `BlogPosting`, `NewsArticle`), and configure Publisher organization name and logo URL (`ImageObject`)
     * Added per-page Schema type selection (`Article`, `BlogPosting`, `NewsArticle`, `WebPage`, `WebSite`) in the `Aura` tab
     * Automatically emit `WebSite` JSON-LD on the homepage when JSON-LD output is enabled
+    * Added **Instagram**, **Facebook**, and **Threads** URL fields to author profiles (rendered in the author bio box and included in Schema.org `author.sameAs`)
+    * Added **Social Icons (SVG)** settings section to upload custom SVG icons for each social channel (with optional icon-only display mode)
 
 # v1.0.2
 ## 2026-12-10

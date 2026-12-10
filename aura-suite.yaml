@@ -7,4 +7,13 @@ seo:
   default_article_type: Article
   publisher_name: ''
   publisher_logo: ''
+social_icons:
+  hide_labels: false
+  website: ''
+  email: ''
+  mastodon: ''
+  twitter: ''
+  instagram: ''
+  facebook: ''
+  threads: ''
 authors: []

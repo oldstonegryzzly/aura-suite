@@ -1,9 +1,36 @@
+{% set social_icons = social_icons|default({}) %}
+{% set hide_labels = hide_social_labels|default(false) %}
+
 {% set website_url = author['person-website-url']|default('')|trim %}
 {% set mastodon_url = author['person-mastodon-url']|default('')|trim %}
 {% set twitter_user = author['person-twitter-user']|default('')|trim|trim('@') %}
+{% set instagram_url = author['person-instagram-url']|default('')|trim %}
+{% set facebook_url = author['person-facebook-url']|default('')|trim %}
+{% set threads_url = author['person-threads-url']|default('')|trim %}
 {% set email = author['person-mail']|default('')|trim %}
-{% set valid_website = (website_url|lower starts with 'https://') or (website_url|lower starts with 'http://') %}
-{% set valid_mastodon = (mastodon_url|lower starts with 'https://') or (mastodon_url|lower starts with 'http://') %}
+
+{% set links = [] %}
+{% if (website_url|lower starts with 'https://') or (website_url|lower starts with 'http://') %}
+    {% set links = links|merge([{ key: 'website', href: website_url, label: 'PLUGIN_AURA.WEBSITE'|t, external: true, rel: 'noopener noreferrer' }]) %}
+{% endif %}
+{% if (mastodon_url|lower starts with 'https://') or (mastodon_url|lower starts with 'http://') %}
+    {% set links = links|merge([{ key: 'mastodon', href: mastodon_url, label: 'Mastodon', external: true, rel: 'me noopener noreferrer' }]) %}
+{% endif %}
+{% if twitter_user %}
+    {% set links = links|merge([{ key: 'twitter', href: 'https://x.com/' ~ twitter_user|url_encode, label: 'Twitter/X', external: true, rel: 'noopener noreferrer' }]) %}
+{% endif %}
+{% if (instagram_url|lower starts with 'https://') or (instagram_url|lower starts with 'http://') %}
+    {% set links = links|merge([{ key: 'instagram', href: instagram_url, label: 'Instagram', external: true, rel: 'noopener noreferrer' }]) %}
+{% endif %}
+{% if (facebook_url|lower starts with 'https://') or (facebook_url|lower starts with 'http://') %}
+    {% set links = links|merge([{ key: 'facebook', href: facebook_url, label: 'Facebook', external: true, rel: 'noopener noreferrer' }]) %}
+{% endif %}
+{% if (threads_url|lower starts with 'https://') or (threads_url|lower starts with 'http://') %}
+    {% set links = links|merge([{ key: 'threads', href: threads_url, label: 'Threads', external: true, rel: 'noopener noreferrer' }]) %}
+{% endif %}
+{% if email %}
+    {% set links = links|merge([{ key: 'email', href: 'mailto:' ~ email, label: 'PLUGIN_AURA.EMAIL'|t, external: false, rel: '' }]) %}
+{% endif %}
 
 <div class="aura-author-bio" style="margin-top: 2.5rem; padding: 1.5rem; border-top: 2px solid #eee; background-color: rgba(0,0,0,0.02); border-radius: 6px;">
     <div style="display: flex; gap: 1.25rem; align-items: flex-start;">
@@ -20,20 +47,20 @@
                 <p style="margin: 0 0 0.75rem 0; font-size: 0.95rem; line-height: 1.5;">{{ author.description|nl2br }}</p>
             {% endif %}
 
-            {% if valid_website or valid_mastodon or twitter_user or email %}
-                <div class="aura-author-links" style="display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.85rem;">
-                    {% if valid_website %}
-                        <a href="{{ website_url|e('html_attr') }}" target="_blank" rel="noopener noreferrer">{{ 'PLUGIN_AURA.WEBSITE'|t }}</a>
-                    {% endif %}
-                    {% if valid_mastodon %}
-                        <a href="{{ mastodon_url|e('html_attr') }}" target="_blank" rel="me noopener noreferrer">Mastodon</a>
-                    {% endif %}
-                    {% if twitter_user %}
-                        <a href="https://x.com/{{ twitter_user|url_encode }}" target="_blank" rel="noopener noreferrer">Twitter/X</a>
-                    {% endif %}
-                    {% if email %}
-                        <a href="mailto:{{ email|e('html_attr') }}">{{ 'PLUGIN_AURA.EMAIL'|t }}</a>
-                    {% endif %}
+            {% if links is not empty %}
+                <div class="aura-author-links" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; font-size: 0.85rem;">
+                    {% for item in links %}
+                        {% set icon = social_icons[item.key]|default('') %}
+                        {% set icon_only = hide_labels and icon is not empty %}
+                        <a href="{{ item.href|e('html_attr') }}"{% if item.external %} target="_blank" rel="{{ item.rel }}"{% endif %}{% if icon_only %} aria-label="{{ item.label|e('html_attr') }}" title="{{ item.label|e('html_attr') }}"{% endif %} style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                            {% if icon is not empty %}
+                                <img src="{{ url(icon) }}" alt="" aria-hidden="true" loading="lazy" style="width: {{ icon_only ? '20px' : '16px' }}; height: {{ icon_only ? '20px' : '16px' }}; display: inline-block; flex-shrink: 0;">
+                            {% endif %}
+                            {% if not icon_only %}
+                                <span>{{ item.label }}</span>
+                            {% endif %}
+                        </a>
+                    {% endfor %}
                 </div>
             {% endif %}
         </div>

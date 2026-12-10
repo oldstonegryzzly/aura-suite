@@ -293,9 +293,11 @@ class AuraSuitePlugin extends Plugin
 
             if ($authorData) {
                 $sameAs = [];
-                $mastodonUrl = $this->sanitizeHttpUrl($authorData['person-mastodon-url'] ?? null);
-                if ($mastodonUrl !== null) {
-                    $sameAs[] = $mastodonUrl;
+                foreach (['person-mastodon-url', 'person-instagram-url', 'person-facebook-url', 'person-threads-url'] as $socialField) {
+                    $socialUrl = $this->sanitizeHttpUrl($authorData[$socialField] ?? null);
+                    if ($socialUrl !== null) {
+                        $sameAs[] = $socialUrl;
+                    }
                 }
                 if (!empty($authorData['person-twitter-user'])) {
                     $sameAs[] = 'https://x.com/' . rawurlencode(ltrim(trim((string) $authorData['person-twitter-user']), '@'));
@@ -360,7 +362,9 @@ class AuraSuitePlugin extends Plugin
 
                 if ($authorData) {
                     $authorHtml = $this->grav['twig']->processTemplate('partials/author-bio.html.twig', [
-                        'author' => $authorData
+                        'author'             => $authorData,
+                        'social_icons'       => $this->resolveSocialIcons(),
+                        'hide_social_labels' => (bool) $this->config->get('plugins.aura-suite.social_icons.hide_labels', false),
                     ]);
 
                     $rawContent = $page->getRawContent();
@@ -438,15 +442,41 @@ class AuraSuitePlugin extends Plugin
 
     private function resolveAuthorImageUrl(array $author): ?string
     {
-        if (empty($author['image'])) {
+        $imgPath = $this->extractFilePath($author['image'] ?? null);
+
+        return $imgPath !== null ? $this->toAbsoluteUrl($imgPath) : null;
+    }
+
+    /**
+     * Resolves configured SVG icon paths for social links.
+     *
+     * @return array<string, string>
+     */
+    private function resolveSocialIcons(): array
+    {
+        $raw = (array) $this->config->get('plugins.aura-suite.social_icons', []);
+        $icons = [];
+
+        foreach (['website', 'email', 'mastodon', 'twitter', 'instagram', 'facebook', 'threads'] as $key) {
+            $path = $this->extractFilePath($raw[$key] ?? null);
+            if ($path !== null && str_ends_with(strtolower($path), '.svg')) {
+                $icons[$key] = $path;
+            }
+        }
+
+        return $icons;
+    }
+
+    private function extractFilePath($field): ?string
+    {
+        if (empty($field)) {
             return null;
         }
 
-        $img = $author['image'];
-        $imgPath = is_array($img) ? (string) array_key_first($img) : (string) $img;
-        $imgPath = trim($imgPath);
+        $path = is_array($field) ? (string) array_key_first($field) : (string) $field;
+        $path = trim($path);
 
-        return $imgPath !== '' ? $this->toAbsoluteUrl($imgPath) : null;
+        return $path !== '' ? $path : null;
     }
 
     private function toAbsoluteUrl(string $relUrl): string
