@@ -1,3 +1,11 @@
+# v1.1.0-beta.1
+## 2026-12-10
+
+1. [](#new)
+    * Added **SEO & Schema.org** settings section: toggle JSON-LD output (`seo.enable_json_ld`), choose default article Schema type (`Article`, `BlogPosting`, `NewsArticle`), and configure Publisher organization name and logo URL (`ImageObject`)
+    * Added per-page Schema type selection (`Article`, `BlogPosting`, `NewsArticle`, `WebPage`, `WebSite`) in the `Aura` tab
+    * Automatically emit `WebSite` JSON-LD on the homepage when JSON-LD output is enabled
+
 # v1.0.2
 ## 2026-12-10
 

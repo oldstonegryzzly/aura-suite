@@ -70,7 +70,7 @@ class AuraSuitePlugin extends Plugin
     }
 
     /**
-     * Dynamically injects the Aura tab into all page blueprints (default, item, blog, etc.).
+     * Dynamically injects the Aura tab into all standalone page blueprints (default, item, blog, etc.).
      */
     public function onBlueprintCreated(Event $event): void
     {
@@ -154,13 +154,35 @@ class AuraSuitePlugin extends Plugin
             }
         }
 
-        // 2. Risolve URL canonico e prima immagine della pagina (URL assoluto)
+        // 2. Risolve URL canonico, tipo Schema e prima immagine della pagina
         $pageUrl = $page->url(true, true);
         $pageTitle = $this->cleanPlainText((string) $page->title());
         $siteTitle = $this->cleanPlainText((string) $this->config->get('site.title', ''));
-        $explicitType = trim((string) ($aura['pagetype'] ?? ''));
-        $pageType = $explicitType !== '' ? $explicitType : ($page->template() === 'item' ? 'article' : 'website');
-        $isArticle = $pageType === 'article';
+
+        $allowedArticleTypes = ['Article', 'BlogPosting', 'NewsArticle'];
+        $defaultArticleType = (string) $this->config->get('plugins.aura-suite.seo.default_article_type', 'Article');
+        if (!in_array($defaultArticleType, $allowedArticleTypes, true)) {
+            $defaultArticleType = 'Article';
+        }
+
+        $schemaMap = [
+            'article'     => 'Article',
+            'blogposting' => 'BlogPosting',
+            'newsarticle' => 'NewsArticle',
+            'webpage'     => 'WebPage',
+            'website'     => 'WebSite',
+        ];
+        $explicitType = strtolower(trim((string) ($aura['pagetype'] ?? '')));
+
+        if ($explicitType !== '' && isset($schemaMap[$explicitType])) {
+            $schemaType = $schemaMap[$explicitType];
+        } elseif ($page->template() === 'item') {
+            $schemaType = $defaultArticleType;
+        } else {
+            $schemaType = $page->home() ? 'WebSite' : 'WebPage';
+        }
+
+        $isArticle = in_array($schemaType, $allowedArticleTypes, true);
         $imageInfo = $this->resolvePrimaryImage($page);
         $imageUrl = $imageInfo['url'] ?? null;
 
@@ -228,10 +250,31 @@ class AuraSuitePlugin extends Plugin
 
         $page->metadata($meta);
 
-        // 4. Costruisce il JSON-LD Schema.org
-        if (!empty($aura) || $isArticle) {
-            $schemaType = $isArticle ? 'Article' : ($page->home() ? 'WebSite' : 'WebPage');
+        // 4. Costruisce il JSON-LD Schema.org (se abilitato nelle impostazioni SEO)
+        $enableJsonLd = (bool) $this->config->get('plugins.aura-suite.seo.enable_json_ld', true);
+        if ($enableJsonLd && (!empty($aura) || $isArticle || $page->home())) {
             $siteUrl = rtrim($this->grav['uri']->rootUrl(true), '/');
+
+            $publisherName = $this->cleanPlainText((string) $this->config->get('plugins.aura-suite.seo.publisher_name', ''));
+            if ($publisherName === '') {
+                $publisherName = $siteTitle;
+            }
+            $publisherLogo = $this->sanitizeHttpUrl($this->config->get('plugins.aura-suite.seo.publisher_logo', null));
+
+            $publisher = null;
+            if ($isArticle && $publisherName !== '') {
+                $publisher = [
+                    '@type' => 'Organization',
+                    'name'  => $publisherName,
+                    'url'   => $siteUrl,
+                ];
+                if ($publisherLogo !== null) {
+                    $publisher['logo'] = [
+                        '@type' => 'ImageObject',
+                        'url'   => $publisherLogo,
+                    ];
+                }
+            }
 
             $jsonLd = array_filter([
                 '@context'         => 'https://schema.org',
@@ -245,11 +288,7 @@ class AuraSuitePlugin extends Plugin
                 'image'            => $imageUrl,
                 'datePublished'    => ($isArticle && $page->date()) ? date('c', $page->date()) : null,
                 'dateModified'     => ($isArticle && $page->modified()) ? date('c', $page->modified()) : null,
-                'publisher'        => ($isArticle && $siteTitle !== '') ? [
-                    '@type' => 'Organization',
-                    'name'  => $siteTitle,
-                    'url'   => $siteUrl,
-                ] : null,
+                'publisher'        => $publisher,
             ], static fn($v) => $v !== null && $v !== '');
 
             if ($authorData) {

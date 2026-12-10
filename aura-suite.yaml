@@ -2,4 +2,9 @@ enabled: true
 auto_append_author: true
 allowed_templates:
   - item
+seo:
+  enable_json_ld: true
+  default_article_type: Article
+  publisher_name: ''
+  publisher_logo: ''
 authors: []

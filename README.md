@@ -9,11 +9,11 @@ Built natively for **PHP 8** and **Grav 2.0+**, the plugin centralizes author pr
 ## 🚀 Key Features
 
 * **Backward Compatible**: Full support for legacy *Aura Authors* YAML configurations alongside modern Grav 2.0 / PHP 8 architecture.
-* **Centralized Author Management**: Easily configure author profiles via the Admin panel or direct YAML editing (`user/config/plugins/aura-suite.yaml`).
+* **Centralized Author Management**: Easily configure multilingual author profiles via the Admin panel or direct YAML editing (`user/config/plugins/aura-suite.yaml`).
 * **Open Graph & Twitter Cards**: Automatically populates social sharing metadata (`og:*`, `twitter:*`, `article:*`) without overriding manual page tags.
-* **Structured Data (SEO / JSON-LD)**: Automatically generates Schema.org markup (`Article` / `WebSite` / `WebPage`) ready for search engines.
+* **Advanced SEO & Schema.org (JSON-LD)**: Toggle JSON-LD output, choose Schema types (`Article`, `BlogPosting`, `NewsArticle`, `WebPage`, `WebSite`) globally or per page, and configure Publisher organization name and logo (`ImageObject`).
 * **Dynamic Bio Injection**: Automatically appends customizable author bio templates to page content (with optional template filtering).
-* **Grav 2.0 & Admin2 Native**: Dynamically extends page blueprints via `onBlueprintCreated` and resolves author options through an approved static data provider.
+* **Grav 2.0 & Admin2 Native**: Dynamically extends standalone page blueprints via `onBlueprintCreated` and resolves author options through an approved static data provider.
 
 ---
 
@@ -58,6 +58,11 @@ enabled: true
 auto_append_author: true
 allowed_templates:
   - item
+seo:
+  enable_json_ld: true
+  default_article_type: Article
+  publisher_name: ''
+  publisher_logo: ''
 ```
 
 ### Theme Integration (JSON-LD)
@@ -85,7 +90,7 @@ All existing author profiles, descriptions, and page frontmatter (`aura.author`,
 ## TODO
 
 - [x] **Page Template Filtering**: Add configuration options to restrict automatic author bio injection only to specific page templates (e.g., `item`, `blog`), leaving other templates untouched.
-- [ ] **Advanced SEO & Schema.org Configuration**: Enhance the SEO section in the plugin settings to allow toggling JSON-LD output, selecting custom Schema types (`Article`, `BlogPosting`, `NewsArticle`, `WebSite`), and managing Publisher details (organization name and logo URL).
+- [x] **Advanced SEO & Schema.org Configuration**: Enhance the SEO section in the plugin settings to allow toggling JSON-LD output, selecting custom Schema types (`Article`, `BlogPosting`, `NewsArticle`, `WebSite`), and managing Publisher details (organization name and logo URL).
 
 ## 👨‍💻 Credits & Acknowledgments
 Original Plugin & Concept: Based on grav-plugin-aura-authors created by Matt Mulhall (@matt-j-m).

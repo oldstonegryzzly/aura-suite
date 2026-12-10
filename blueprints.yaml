@@ -1,7 +1,7 @@
 name: Aura Suite
 slug: aura-suite
 type: plugin
-version: 1.0.2
+version: 1.1.0-beta.1
 description: "Unified management of author profiles, SEO metadata, Open Graph, and Schema.org JSON-LD for Grav 2.0."
 icon: user-check
 author:
@@ -53,6 +53,52 @@ form:
         - item
       validate:
         type: commalist
+
+    seo_section:
+      type: section
+      title: PLUGIN_AURA.SEO_SECTION
+      underline: true
+
+    seo.enable_json_ld:
+      type: toggle
+      label: PLUGIN_AURA.ENABLE_JSON_LD
+      help: PLUGIN_AURA.ENABLE_JSON_LD_HELP
+      highlight: 1
+      default: 1
+      options:
+        1: PLUGIN_ADMIN.YES
+        0: PLUGIN_ADMIN.NO
+      validate:
+        type: bool
+
+    seo.default_article_type:
+      type: select
+      label: PLUGIN_AURA.DEFAULT_ARTICLE_TYPE
+      help: PLUGIN_AURA.DEFAULT_ARTICLE_TYPE_HELP
+      default: Article
+      options:
+        Article: PLUGIN_AURA.ARTICLE
+        BlogPosting: PLUGIN_AURA.BLOG_POSTING
+        NewsArticle: PLUGIN_AURA.NEWS_ARTICLE
+
+    seo.publisher_name:
+      type: text
+      label: PLUGIN_AURA.PUBLISHER_NAME
+      help: PLUGIN_AURA.PUBLISHER_NAME_HELP
+      placeholder: 'My Site / Organization'
+
+    seo.publisher_logo:
+      type: url
+      label: PLUGIN_AURA.PUBLISHER_LOGO
+      help: PLUGIN_AURA.PUBLISHER_LOGO_HELP
+      placeholder: 'https://example.com/user/images/logo.png'
+      validate:
+        type: url
+
+    authors_section:
+      type: section
+      title: PLUGIN_AURA.AUTHORS_SECTION
+      underline: true
 
     authors:
       type: list

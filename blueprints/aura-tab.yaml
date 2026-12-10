@@ -14,6 +14,9 @@ form:
               options:
                 '': PLUGIN_AURA.PAGE_TYPE_AUTO
                 article: PLUGIN_AURA.ARTICLE
+                blogposting: PLUGIN_AURA.BLOG_POSTING
+                newsarticle: PLUGIN_AURA.NEWS_ARTICLE
+                webpage: PLUGIN_AURA.WEBPAGE_TYPE
                 website: PLUGIN_AURA.WEBSITE_TYPE
 
             header.aura.description:
